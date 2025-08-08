@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini PC Part Picker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    select, button {
+      margin: 10px 0;
+      padding: 5px;
+    }
+    .component-list {
+      margin-top: 20px;
+    }
+    .component {
+      border: 1px solid #ddd;
+      padding: 10px;
+      margin-bottom: 10px;
+      max-width: 500px;
+    }
+    .error {
+      color: red;
+      font-weight: bold;
+    }
+    .success {
+      color: green;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Mini PC Part Picker</h1>
+
+<label for="component-type">Select Component Type:</label>
+<select id="component-type">
+  <option value="">-- Choose a Component --</option>
+  <option value="cpu">CPU</option>
+  <option value="motherboard">Motherboard</option>
+  <option value="ram">RAM</option>
+  <option value="gpu">GPU</option>
+  <option value="storage">Storage</option>
+  <option value="psu">Power Supply</option>
+  <option value="case">Case</option>
+  <option value="cooling">Cooling</option>
+</select>
+
+<div id="component-options"></div>
+
+<h2>Your Build</h2>
+<div id="build-list"></div>
+
+<div id="compatibility-message"></div>
+
+<script>
+  // Sample component data (expand as you like)
+  const components = {
+    cpu: [
+      { id: 'cpu1', name: 'Intel Core i5-12400F', socket: 'LGA1700', price: 180 },
+      { id: 'cpu2', name: 'AMD Ryzen 5 5600X', socket: 'AM4', price: 200 }
+    ],
+    motherboard: [
+      { id: 'mb1', name: 'ASUS Prime B660M-A (LGA1700)', socket: 'LGA1700', ramType: 'DDR4', price: 150 },
+      { id: 'mb2', name: 'MSI B550 Tomahawk (AM4)', socket: 'AM4', ramType: 'DDR4', price: 140 }
+    ],
+    ram: [
+      { id: 'ram1', name: 'Corsair Vengeance LPX 16GB DDR4', type: 'DDR4', price: 80 },
+      { id: 'ram2', name: 'G.SKILL Trident Z Neo 16GB DDR4', type: 'DDR4', price: 90 }
+    ],
+    gpu: [
+      { id: 'gpu1', name: 'NVIDIA RTX 3060', price: 350 },
+      { id: 'gpu2', name: 'AMD Radeon RX 6600 XT', price: 330 }
+    ],
+    storage: [
+      { id: 'storage1', name: 'Samsung 970 EVO Plus 1TB NVMe SSD', price: 110 },
+      { id: 'storage2', name: 'Seagate Barracuda 2TB HDD', price: 50 }
+    ],
+    psu: [
+      { id: 'psu1', name: 'Corsair RM650x 650W', price: 90 },
+      { id: 'psu2', name: 'EVGA 600 BR 600W', price: 60 }
+    ],
+    case: [
+      { id: 'case1', name: 'NZXT H510', price: 70 },
+      { id: 'case2', name: 'Phanteks Eclipse P400A', price: 80 }
+    ],
+    cooling: [
+      { id: 'cool1', name: 'Cooler Master Hyper 212', price: 35 },
+      { id: 'cool2', name: 'Noctua NH-D15', price: 90 }
+    ]
+  };
+
+  let build = {};
+
+  const componentTypeSelect = document.getElementById('component-type');
+  const componentOptionsDiv = document.getElementById('component-options');
+  const buildListDiv = document.getElementById('build-list');
+  const compatibilityMessageDiv = document.getElementById('compatibility-message');
+
+  componentTypeSelect.addEventListener('change', () => {
+    const type = componentTypeSelect.value;
+    componentOptionsDiv.innerHTML = '';
+    if (!type) return;
+
+    const select = document.createElement('select');
+    select.id = 'component-select';
+
+    const defaultOption = document.createElement('option');
+    defaultOption.textContent = `-- Select ${type.toUpperCase()} --`;
+    defaultOption.value = '';
+    select.appendChild(defaultOption);
+
+    components[type].forEach(comp => {
+      const option = document.createElement('option');
+      option.value = comp.id;
+      option.textContent = `${comp.name} - $${comp.price}`;
+      select.appendChild(option);
+    });
+
+    const addButton = document.createElement('button');
+    addButton.textContent = `Add ${type}`;
+    addButton.disabled = true;
+
+    select.addEventListener('change', () => {
+      addButton.disabled = !select.value;
+    });
+
+    addButton.addEventListener('click', () => {
+      const selectedId = select.value;
+      if (!selectedId) return;
+      const selectedComp = components[type].find(c => c.id === selectedId);
+      build[type] = selectedComp;
+      renderBuild();
+      checkCompatibility();
+    });
+
+    componentOptionsDiv.appendChild(select);
+    componentOptionsDiv.appendChild(addButton);
+  });
+
+  function renderBuild() {
+    buildListDiv.innerHTML = '';
+    let totalPrice = 0;
+
+    for (const [type, comp] of Object.entries(build)) {
+      const div = document.createElement('div');
+      div.className = 'component';
+      div.textContent = `${type.toUpperCase()}: ${comp.name} - $${comp.price}`;
+      const removeBtn = document.createElement('button');
+      removeBtn.textContent = 'Remove';
+      removeBtn.style.marginLeft = '10px';
+      removeBtn.onclick = () => {
+        delete build[type];
+        renderBuild();
+        checkCompatibility();
+      };
+      div.appendChild(removeBtn);
+      buildListDiv.appendChild(div);
+      totalPrice += comp.price;
+    }
+
+    const totalDiv = document.createElement('div');
+    totalDiv.style.fontWeight = 'bold';
+    totalDiv.textContent = `Total Price: $${totalPrice.toFixed(2)}`;
+    buildListDiv.appendChild(totalDiv);
+  }
+
+  function checkCompatibility() {
+    compatibilityMessageDiv.innerHTML = '';
+    let errors = [];
+
+    // Check CPU and Motherboard socket compatibility
+    if (build.cpu && build.motherboard) {
+      if (build.cpu.socket !== build.motherboard.socket) {
+        errors.push('CPU and Motherboard socket types do not match!');
+      }
+    }
+
+    // Check RAM type compatibility with Motherboard
+    if (build.ram && build.motherboard) {
+      if (build.ram.type !== build.motherboard.ramType) {
+        errors.push('RAM type is not compatible with the Motherboard!');
+      }
+    }
+
+    if (errors.length > 0) {
+      compatibilityMessageDiv.innerHTML = errors.map(e => `<div class="error">${e}</div>`).join('');
+    } else if (Object.keys(build).length > 0) {
+      compatibilityMessageDiv.innerHTML = `<div class="success">All components are compatible!</div>`;
+    }
+  }
+</script>
+
+</body>
+</html>
